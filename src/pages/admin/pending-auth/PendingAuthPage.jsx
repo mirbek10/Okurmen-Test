@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Check, Clock3, Mail, Pencil, Plus, RefreshCw, RotateCcw, Search, Trash2, X } from "lucide-react";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
+import { ListSkeleton } from "@/shared/ui/Skeleton";
 import { AdminEmptyState, AdminMetric, AdminPageHeader } from "@/pages/admin/shared/AdminPanels";
 
 const dateTime = (value) => value
@@ -152,7 +153,7 @@ export default function PendingAuthPage() {
           <select value={filter} onChange={(event) => setFilter(event.target.value)} aria-label="Статус заявки" className="rounded-xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold outline-none focus:border-blue-500"><option value="all">Все статусы</option><option value="active">Действующие</option><option value="expired">Истёкшие</option></select>
         </div>
 
-        {loading ? <div className="p-10 text-center text-sm text-slate-500">Загрузка заявок…</div> : visible.length === 0 ? <AdminEmptyState title="Заявок не найдено" description="Измените поиск или создайте новую заявку." /> : <div className="divide-y divide-slate-100">
+        {loading ? <ListSkeleton rows={5} label="Загружаем заявки…" /> : visible.length === 0 ? <AdminEmptyState title="Заявок не найдено" description="Измените поиск или создайте новую заявку." /> : <div className="divide-y divide-slate-100">
           {visible.map((item) => {
             const status = statusOf(item, now);
             const remaining = Math.max(0, Math.ceil((new Date(item.expiresAt).getTime() - now) / 60000));

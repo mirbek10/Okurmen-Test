@@ -5,7 +5,7 @@ interface AdminGetTestState {
     loading: boolean;
     error: string | null;
     tests: any[];
-    getTests: () => Promise<void>;
+    getTests: (options?: { fresh?: boolean }) => Promise<void>;
     deleteTest: (id: number) => Promise<void>;
 }
 
@@ -13,10 +13,10 @@ export const useAdminGetTestStore = create<AdminGetTestState>((set) => ({
     loading: false,
     error: null,
     tests: [],
-    getTests: async () => {
+    getTests: async ({ fresh = false } = {}) => {
         try {
             set({ loading: true, error: null });
-            const response = await axiosAdmin.get('/admin/results');
+            const response = await axiosAdmin.get('/admin/results', { fresh });
             set({ tests: response.data });
         } catch (error) {
             set({ error: (error as Error).message });

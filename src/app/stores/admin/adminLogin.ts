@@ -1,6 +1,6 @@
 import { axiosAdmin } from './../../../shared/lib/api/axiosAdmin';
 import { create } from "zustand";
-import { saveSession, clearSession } from '@/shared/lib/api/session';
+import { startSession, clearSession } from '@/shared/lib/api/session';
 
 interface AdminLoginState {
         loading: boolean;
@@ -21,7 +21,7 @@ interface AdminLoginState {
                 set({ loading: true, error: null });
                 const response = await axiosAdmin.post('/admin/login', { email, password });
                 const admin = response.data;
-                saveSession('admin', admin);
+                startSession('admin', admin);
                 set({ admin });
             } catch (error) {
                 const status = (error as any).response?.status;

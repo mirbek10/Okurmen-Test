@@ -1,20 +1,13 @@
-﻿"use client";
-import React, { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
+import { ChevronDown, ClipboardList, Trophy, Users } from "lucide-react";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
 import { useAuthStore } from "@/app/stores/auth/authStore";
-import LoadingSpinner from "@/shared/ui/LoadingSpinner";
-import { 
-  ClipboardList, Users, Trophy, Calendar, 
-  ChevronDown, ChevronUp, Star, Search, 
-  GraduationCap, CheckCircle2 
-} from "lucide-react";
+import { PageSkeleton } from "@/shared/ui/Skeleton";
 
-// Вспомогательная функция для цветовой индикации баллов
-const getScoreColor = (score) => {
-  if (score >= 80) return "text-emerald-500 bg-emerald-50 border-emerald-100";
-  if (score >= 50) return "text-amber-500 bg-amber-50 border-amber-100";
-  return "text-rose-500 bg-rose-50 border-rose-100";
-};
+const finishedFormat = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+
+// Уровень результата: цвет задаётся в App.css через data-score.
+const scoreLevel = (score) => (score >= 80 ? "high" : score >= 50 ? "mid" : "low");
 
 const getStudentScore = (student) => {
   const answers = Array.isArray(student?.answers) ? student.answers : [];
@@ -91,8 +84,8 @@ export function TeacherDashboard() {
         if (!mounted) return;
         setTests(testsResp.data?.tests || []);
         setResults(resultsResp.data?.results || []);
-      } catch (err) {
-        if (mounted) setError("Ошибка загрузки данных");
+      } catch {
+        if (mounted) setError("Не удалось загрузить данные. Проверьте интернет и обновите страницу.");
       } finally {
         if (mounted) setLoading(false);
       }
@@ -114,199 +107,74 @@ export function TeacherDashboard() {
 
   const studentsSummary = useMemo(() => buildStudentsSummary(results), [results]);
 
-  if (loading) return <LoadingSpinner />;
+  if (loading) return <PageSkeleton variant="list" label="Загружаем панель преподавателя…" />;
 
-  return (
-    <div className="max-w-6xl mx-auto space-y-8 p-4 md:p-8 bg-slate-50/30 min-h-screen">
-      
-      {/* Приветствие */}
-      <div className="relative overflow-hidden bg-white rounded-[2.5rem] p-8 shadow-sm border border-slate-100">
-        <div className="relative z-10 flex flex-col md:flex-row md:items-center justify-between gap-6">
-          <div className="space-y-2">
-            <h1 className="text-3xl md:text-4xl font-black text-slate-900 tracking-tight">
-              Привет, <span className="text-indigo-600">{user?.name || "Преподаватель"}</span> 👋
-            </h1>
-            <p className="text-slate-500 font-medium max-w-md">
-              Ваша панель управления тестами и аналитика успеваемости студентов в реальном времени.
-            </p>
-          </div>
-          {error && (
-            <div className="px-4 py-2 bg-rose-50 text-rose-600 rounded-2xl text-xs font-bold border border-rose-100 animate-pulse">
-              {error}
-            </div>
-          )}
-        </div>
-        {/* Декор */}
-        <div className="absolute top-0 right-0 w-32 h-32 bg-indigo-50 rounded-full -mr-16 -mt-16 blur-3xl opacity-50" />
-      </div>
+  return <div className="rank-page">
+    <section className="dashboard-heading">
+      <div><h1>Здравствуйте, {user?.name || user?.username || "преподаватель"}</h1><p>Ваши тесты и результаты учеников.</p></div>
+    </section>
 
-      {/* Статистика */}
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
-        {[
-          { label: "Тестов создано", val: stats.testsCount, icon: ClipboardList, color: "text-emerald-600", bg: "bg-emerald-100/50" },
-          { label: "Всего студентов", val: stats.studentsCount, icon: Users, color: "text-blue-600", bg: "bg-blue-100/50" },
-          { label: "Общий рейтинг", val: `${formatRating(stats.rating)}%`, icon: Trophy, color: "text-amber-600", bg: "bg-amber-100/50" }
-        ].map((item, i) => (
-          <div key={i} className="bg-white p-6 rounded-[2rem] border border-slate-100 shadow-sm flex items-center gap-5 hover:scale-[1.02] transition-transform">
-            <div className={`p-4 ${item.bg} ${item.color} rounded-2xl`}>
-              <item.icon size={28} />
-            </div>
-            <div>
-              <div className="text-2xl font-black text-slate-800 tracking-tight">{item.val}</div>
-              <div className="text-[10px] uppercase tracking-[0.15em] text-slate-400 font-extrabold">{item.label}</div>
-            </div>
-          </div>
-        ))}
-      </div>
+    {error && <p className="form-error" role="alert">{error}</p>}
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-8">
-        
-        {/* Список тестов */}
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm p-6 md:p-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-black text-slate-800">Активные тесты</h2>
-            <span className="px-3 py-1 bg-slate-100 text-slate-500 rounded-full text-xs font-bold">{tests.length}</span>
-          </div>
-          <div className="space-y-4">
-            {tests.length === 0 ? (
-              <EmptyState text="Нет созданных тестов" />
-            ) : (
-              tests.map((test) => (
-                <div key={test.id} className="group p-4 rounded-2xl border border-slate-50 bg-slate-50/30 hover:bg-white hover:shadow-md hover:border-indigo-100 transition-all cursor-default">
-                  <div className="flex justify-between items-start">
-                    <div className="space-y-1">
-                      <div className="font-bold text-slate-800 group-hover:text-indigo-600 transition-colors">{test.category}</div>
-                      <div className="flex items-center gap-2 text-xs text-slate-400">
-                         <span className="font-semibold px-2 py-0.5 bg-white rounded-md border border-slate-100">Группа {test.group || "—"}</span>
-                         <span className="font-semibold text-indigo-400 uppercase tracking-wider">{test.code}</span>
-                      </div>
-                    </div>
-                    <div className={`text-[10px] font-black uppercase px-2 py-1 rounded-lg ${test.started ? 'bg-emerald-100 text-emerald-600' : 'bg-slate-200 text-slate-500'}`}>
-                      {test.started ? "Активен" : "Ожидание"}
-                    </div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
+    <section className="dashboard-overview" aria-label="Краткая статистика">
+      <div className="overview-item"><span><ClipboardList size={18} /> Создано тестов</span><strong>{stats.testsCount}</strong></div>
+      <div className="overview-item"><span><Users size={18} /> Учеников</span><strong>{stats.studentsCount}</strong></div>
+      <div className="overview-item"><span><Trophy size={18} /> Средний результат</span><strong>{formatRating(stats.rating)}%</strong></div>
+    </section>
 
-        {/* Лучшие студенты */}
-        <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm p-6 md:p-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-xl font-black text-slate-800">Топ студентов</h2>
-            <Star className="text-amber-400 fill-amber-400" size={20} />
-          </div>
-          <div className="space-y-4">
-            {studentsSummary.length === 0 ? (
-              <EmptyState text="Данные появятся после тестов" />
-            ) : (
-              studentsSummary.slice(0, 5).map((student, idx) => (
-                <div key={student.key} className="flex items-center justify-between p-4 rounded-2xl bg-slate-50/50 border border-transparent hover:border-slate-200 transition-all">
-                  <div className="flex items-center gap-4">
-                    <div className={`w-8 h-8 rounded-full flex items-center justify-center font-black text-xs ${idx === 0 ? 'bg-amber-100 text-amber-600' : 'bg-white text-slate-400 shadow-sm'}`}>
-                      {idx + 1}
-                    </div>
-                    <div>
-                      <div className="font-bold text-slate-800 text-sm">{student.name}</div>
-                      <div className="text-[10px] text-slate-400 font-medium">{student.email}</div>
-                    </div>
-                  </div>
-                  <div className="text-right">
-                    <div className={`text-sm font-black ${getScoreColor(student.avgScore).split(' ')[0]}`}>
-                      {formatRating(student.avgScore)}%
-                    </div>
-                    <div className="text-[9px] text-slate-300 font-bold uppercase tracking-tighter">Ср. балл</div>
-                  </div>
-                </div>
-              ))
-            )}
-          </div>
-        </div>
-      </div>
+    <div className="panel-grid">
+      <section className="panel">
+        <div className="panel-head"><h2>Текущие тесты</h2><span className="chip">{tests.length}</span></div>
+        {tests.length === 0 ? <EmptyState title="Текущих тестов нет" text="Здесь появится тест, который администратор создаст для вашей группы." /> : <ul className="rank-list">
+          {tests.map((test) => <li className="rank-row" key={test.id}>
+            <span className="rank-copy"><strong>{test.category}</strong><small>Группа {test.group || "не указана"} · код {test.code}</small></span>
+            <span className={`chip ${test.started ? "chip-success" : ""}`}>{test.started ? "Идёт" : "Ожидает запуска"}</span>
+          </li>)}
+        </ul>}
+      </section>
 
-      {/* Детальные результаты */}
-      <div className="bg-white rounded-[2.5rem] border border-slate-100 shadow-sm p-6 md:p-8">
-        <h2 className="text-xl font-black text-slate-800 mb-6 flex items-center gap-2">
-          История тестирований
-        </h2>
-        <div className="space-y-4">
-          {results.map((result) => {
-            const { studentsCount, avgScore } = getResultSummary(result);
-            const rId = result._id || result.id || `${result.category}-${result.finishedAt}`;
-            const isOpen = expandedResultId === rId;
-            const students = result?.students || [];
-
-            return (
-              <div key={rId} className={`overflow-hidden rounded-3xl border transition-all duration-300 ${isOpen ? 'border-indigo-200 shadow-lg' : 'border-slate-100 hover:border-slate-200'}`}>
-                <button
-                  onClick={() => setExpandedResultId(isOpen ? null : rId)}
-                  className="w-full flex flex-col md:flex-row md:items-center justify-between p-5 text-left bg-white transition-colors"
-                >
-                  <div className="flex items-center gap-4">
-                    <div className="p-3 bg-indigo-50 text-indigo-500 rounded-2xl">
-                      <Calendar size={20} />
-                    </div>
-                    <div>
-                      <div className="font-black text-slate-800">{result.category || "Общий тест"}</div>
-                      <div className="text-xs text-slate-400 font-semibold italic">
-                        {result.finishedAt ? new Date(result.finishedAt).toLocaleDateString("ru-RU", { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) : "—"}
-                      </div>
-                    </div>
-                  </div>
-                  <div className="flex items-center gap-6 mt-4 md:mt-0">
-                    <div className="text-center">
-                      <div className="text-sm font-black text-slate-800">{studentsCount}</div>
-                      <div className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Студентов</div>
-                    </div>
-                    <div className="text-center">
-                      <div className={`text-sm font-black ${getScoreColor(avgScore).split(' ')[0]}`}>{formatRating(avgScore)}%</div>
-                      <div className="text-[9px] text-slate-400 font-bold uppercase tracking-widest">Ср. балл</div>
-                    </div>
-                    <div className={`p-2 rounded-full ${isOpen ? 'bg-indigo-600 text-white' : 'bg-slate-100 text-slate-400'}`}>
-                      {isOpen ? <ChevronUp size={18} /> : <ChevronDown size={18} />}
-                    </div>
-                  </div>
-                </button>
-
-                {isOpen && (
-                  <div className="bg-slate-50/50 p-5 border-t border-slate-100">
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-                      {students.map((s, idx) => {
-                        const score = getStudentScore(s);
-                        const theme = getScoreColor(score);
-                        return (
-                          <div key={idx} className="flex items-center justify-between p-4 bg-white rounded-2xl border border-slate-100 shadow-sm">
-                            <div className="flex items-center gap-3">
-                              <div className={`w-2 h-2 rounded-full ${theme.split(' ')[0].replace('text', 'bg')}`} />
-                              <div className="font-bold text-slate-700 text-sm truncate max-w-[150px]">{s.name || "Без имени"}</div>
-                            </div>
-                            <div className="flex items-center gap-4">
-                              <span className="text-[10px] font-extrabold text-slate-400 uppercase tracking-tighter">
-                                {s.answers?.filter(a => a.isCorrect).length || 0} из {s.answers?.length || 0}
-                              </span>
-                              <div className={`px-3 py-1 rounded-lg text-xs font-black border ${theme}`}>
-                                {score}%
-                              </div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </div>
-            );
-          })}
-        </div>
-      </div>
+      <section className="panel">
+        <div className="panel-head"><h2>Лучшие ученики</h2></div>
+        {studentsSummary.length === 0 ? <EmptyState title="Результатов пока нет" text="Список появится после первого завершённого теста." /> : <ol className="rank-list">
+          {studentsSummary.slice(0, 5).map((student, index) => <li className="rank-row" key={student.key}>
+            <span className="rank-place" data-place={index + 1}>{index + 1}</span>
+            <span className="rank-copy"><strong>{student.name}</strong><small>{student.email}</small></span>
+            <span className="rank-score" data-score={scoreLevel(student.avgScore)}>{formatRating(student.avgScore)}%</span>
+          </li>)}
+        </ol>}
+      </section>
     </div>
-  );
+
+    <section className="panel">
+      <div className="panel-head"><h2>История тестов</h2><span className="chip">{results.length}</span></div>
+      {results.length === 0 ? <EmptyState title="Завершённых тестов нет" text="После завершения теста здесь будут результаты каждого ученика." /> : <ul className="rank-list">
+        {results.map((result) => {
+          const { studentsCount, avgScore } = getResultSummary(result);
+          const id = result._id || result.id || `${result.category}-${result.finishedAt}`;
+          const isOpen = expandedResultId === id;
+          return <li className="result-item" key={id}>
+            <button type="button" className="rank-row result-toggle" aria-expanded={isOpen} onClick={() => setExpandedResultId(isOpen ? null : id)}>
+              <span className="rank-copy"><strong>{result.category || "Общий тест"}</strong><small>{result.finishedAt ? finishedFormat.format(new Date(result.finishedAt)) : "Дата не указана"} · Учеников: {studentsCount}</small></span>
+              <span className="rank-score" data-score={scoreLevel(avgScore)}>{formatRating(avgScore)}%</span>
+              <ChevronDown size={19} className={`result-chevron ${isOpen ? "is-open" : ""}`} />
+            </button>
+            {isOpen && <ul className="result-students">
+              {(result.students || []).map((student, index) => {
+                const score = getStudentScore(student);
+                return <li key={student.id || index}>
+                  <span>{student.name || "Без имени"}</span>
+                  <small>{student.answers?.filter((answer) => answer.isCorrect).length || 0} из {student.answers?.length || 0}</small>
+                  <b data-score={scoreLevel(score)}>{score}%</b>
+                </li>;
+              })}
+            </ul>}
+          </li>;
+        })}
+      </ul>}
+    </section>
+  </div>;
 }
 
-const EmptyState = ({ text }) => (
-  <div className="flex flex-col items-center justify-center py-12 text-slate-300">
-    <Search size={40} strokeWidth={1.5} className="mb-2" />
-    <p className="text-sm font-bold uppercase tracking-widest">{text}</p>
-  </div>
-);
+function EmptyState({ title, text }) {
+  return <div className="empty-note"><ClipboardList size={26} /><strong>{title}</strong><span>{text}</span></div>;
+}

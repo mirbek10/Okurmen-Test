@@ -1,5 +1,5 @@
 "use client";
-import React, { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import { useNavigate, useParams, useSearchParams } from "react-router-dom";
 import {
   ChevronLeft,
@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
 import Swal from "sweetalert2";
+import { TestSkeleton } from "@/shared/ui/Skeleton";
 
 const shuffleArray = (array) => {
   const shuffled = [...array];
@@ -36,12 +37,14 @@ export const PracticeTestPage = () => {
   const category = selectedCategory.trim();
 
   const [testQuestions, setTestQuestions] = useState([]);
+  const [practiceId, setPracticeId] = useState(null);
   const [questionsLoading, setQuestionsLoading] = useState(true);
   const [currentQuestionIndex, setCurrentQuestionIndex] = useState(0);
   const [answers, setAnswers] = useState({});
   const [timeLeft, setTimeLeft] = useState(1200);
   const [isFinished, setIsFinished] = useState(false);
   const [error, setError] = useState(null);
+  const finishingRef = useRef(false);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -52,6 +55,7 @@ export const PracticeTestPage = () => {
       setCurrentQuestionIndex(0);
       setAnswers({});
       setIsFinished(false);
+      finishingRef.current = false;
       try {
         const response = await axiosUser.get("/questions/practice", {
           params: { category },
@@ -62,10 +66,11 @@ export const PracticeTestPage = () => {
           setError(`Вопросы по категории "${category}" не найдены`);
         } else {
           setTestQuestions(selected);
+          setPracticeId(response.data.practiceId);
           setTimeLeft(selected.length * 60);
         }
-      } catch {
-        if (!controller.signal.aborted) setError("Ошибка загрузки вопросов. Попробуйте ещё раз.");
+      } catch (requestError) {
+        if (!controller.signal.aborted) setError(requestError.response?.data?.error || "Ошибка загрузки вопросов. Попробуйте ещё раз.");
       } finally {
         if (!controller.signal.aborted) setQuestionsLoading(false);
       }
@@ -74,26 +79,47 @@ export const PracticeTestPage = () => {
     return () => controller.abort();
   }, [category]);
 
-  const finishTest = useCallback(() => {
-    if (isFinished) return;
-
+  const finishTest = useCallback(async () => {
+    if (finishingRef.current) return;
+    finishingRef.current = true;
     setIsFinished(true);
 
-    const detailedResults = testQuestions.map((q, index) => {
-      const selectedIdx = answers[index];
-      const selectedAnswer = selectedIdx !== undefined ? q.options[selectedIdx] : null;
-      const isCorrect = selectedAnswer === q.answer;
+    const given = testQuestions.map((question, index) => ({
+      questionId: question._id,
+      answer: question.options[answers[index]] ?? null,
+    }));
 
-      return {
-        questionNumber: index + 1,
-        question: q.question,
-        options: q.options,
-        selectedAnswer,
-        correctAnswer: q.answer,
-        isCorrect,
-        wasAnswered: selectedIdx !== undefined,
-      };
-    });
+    // Правильные ответы хранит сервер, поэтому проверка идёт через него.
+    let checked = null;
+    while (!checked) {
+      try {
+        const response = await axiosUser.post("/questions/practice/check", { practiceId, answers: given });
+        checked = new Map(response.data.results.map((item) => [item.questionId, item.isCorrect]));
+      } catch (requestError) {
+        const retry = await Swal.fire({
+          title: "Не удалось проверить ответы",
+          text: requestError.response?.data?.error || "Проверьте интернет. Ваши ответы сохранены, пока открыта эта страница.",
+          icon: "error",
+          showCancelButton: true,
+          allowOutsideClick: false,
+          confirmButtonText: "Повторить",
+          cancelButtonText: "Выйти без результата",
+        });
+        if (!retry.isConfirmed) {
+          navigate("/user/tests");
+          return;
+        }
+      }
+    }
+
+    const detailedResults = testQuestions.map((question, index) => ({
+      questionNumber: index + 1,
+      question: question.question,
+      options: question.options,
+      selectedAnswer: given[index].answer,
+      isCorrect: checked.get(question._id) === true,
+      wasAnswered: given[index].answer !== null,
+    }));
 
     const correctCount = detailedResults.filter((result) => result.isCorrect).length;
     const answeredCount = detailedResults.filter((result) => result.wasAnswered).length;
@@ -129,7 +155,7 @@ export const PracticeTestPage = () => {
     }).then((result) => {
       navigate(result.isConfirmed ? "/user/history" : "/user/profile");
     });
-  }, [testQuestions, answers, category, navigate, isFinished, timeLeft]);
+  }, [testQuestions, practiceId, answers, category, navigate, timeLeft]);
 
   useEffect(() => {
     if (isFinished || testQuestions.length === 0) return;
@@ -215,12 +241,7 @@ export const PracticeTestPage = () => {
   };
 
   if (questionsLoading || (testQuestions.length === 0 && !error)) {
-    return (
-      <div className="min-h-screen flex flex-col items-center justify-center gap-4 bg-slate-50">
-        <div className="w-12 h-12 border-4 border-indigo-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="font-bold text-slate-500">Готовим вопросы по теме «{category}»…</p>
-      </div>
-    );
+    return <TestSkeleton label={`Готовим вопросы по теме «${category}»…`} />;
   }
 
   if (error) return (
@@ -241,7 +262,7 @@ export const PracticeTestPage = () => {
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col">
 
-      <header className="bg-white border-b sticky top-0 z-20 px-4 py-4">
+      <header className="bg-white border-b border-slate-200 sticky top-0 z-20 px-4 py-4">
         <div className="max-w-4xl mx-auto flex justify-between items-center">
           <div className="flex items-center gap-3 min-w-0">
             <button type="button" onClick={handleExit} aria-label="Выйти из тренировки" title="Выйти из тренировки" className="p-2 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100 transition-colors">
@@ -251,17 +272,17 @@ export const PracticeTestPage = () => {
               <Code2 size={24} />
             </div>
             <div>
-              <h1 className="font-bold uppercase tracking-wider text-slate-700 text-sm md:text-base">
+              <h1 className="font-bold text-slate-800 text-sm md:text-base">
                 Тест: {category}
               </h1>
-              <p className="text-xs text-slate-400 font-medium">
+              <p className="text-xs text-slate-500 font-medium">
                 Вопрос {currentQuestionIndex + 1} из {testQuestions.length} · Отвечено {answeredTotal} из {testQuestions.length}
               </p>
             </div>
           </div>
 
           <div title="Осталось времени" className={`shrink-0 flex items-center gap-2 px-4 py-2 rounded-xl font-mono font-bold text-lg ${timeLeft < 60
-            ? 'bg-red-50 text-red-600 animate-pulse'
+            ? 'bg-red-50 text-red-700'
             : timeLeft < 300
               ? 'bg-orange-50 text-orange-600'
               : 'bg-slate-50 text-slate-600'
@@ -271,16 +292,16 @@ export const PracticeTestPage = () => {
           </div>
         </div>
         <div className="max-w-4xl mx-auto mt-4 h-1.5 bg-slate-100 rounded-full overflow-hidden">
-          <div className="h-full bg-indigo-500 transition-all duration-500" style={{ width: `${progress}%` }} />
+          <div className="h-full bg-orange-500 transition-[width] duration-500" style={{ width: `${progress}%` }} />
         </div>
       </header>
 
       <main className="flex-grow max-w-3xl w-full mx-auto p-4 py-8">
-        <div className="bg-white rounded-[32px] shadow-xl shadow-slate-200/50 border border-slate-100 p-6 md:p-12">
-          <span className="inline-block px-3 py-1 bg-indigo-50 text-indigo-600 rounded-full text-xs font-bold mb-4 uppercase tracking-widest">
-            Вопрос #{currentQuestionIndex + 1}
+        <div className="bg-white rounded-[20px] border border-slate-200 p-6 md:p-12">
+          <span className="mb-4 inline-block text-sm font-bold text-orange-700">
+            Вопрос {currentQuestionIndex + 1} из {testQuestions.length}
           </span>
-          <h2 className="text-xl md:text-2xl font-black text-slate-800 mb-10 leading-tight">
+          <h2 className="text-xl md:text-2xl font-extrabold text-slate-900 mb-8 leading-snug">
             {currentQuestion.question}
           </h2>
 
@@ -293,12 +314,12 @@ export const PracticeTestPage = () => {
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => setAnswers(prev => ({ ...prev, [currentQuestionIndex]: index }))}
-                  className={`group w-full flex items-center p-5 rounded-2xl border-2 transition-all text-left ${isSelected
-                    ? "border-indigo-600 bg-indigo-50 shadow-md shadow-indigo-100"
-                    : "border-slate-100 hover:border-slate-200 hover:bg-slate-50"
+                  className={`group w-full flex items-center p-5 rounded-2xl border-2 transition-colors text-left ${isSelected
+                    ? "border-indigo-600 bg-indigo-50"
+                    : "border-slate-200 hover:border-indigo-300 hover:bg-slate-50"
                     }`}
                 >
-                  <div className={`w-8 h-8 shrink-0 rounded-full border-2 mr-4 flex items-center justify-center text-sm font-black transition-colors ${isSelected ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 text-slate-400 group-hover:border-slate-400"
+                  <div className={`w-8 h-8 shrink-0 rounded-full border-2 mr-4 flex items-center justify-center text-sm font-black transition-colors ${isSelected ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 text-slate-500 group-hover:border-slate-400"
                     }`}>
                     {index + 1}
                   </div>
@@ -316,7 +337,7 @@ export const PracticeTestPage = () => {
           <button
             onClick={() => setCurrentQuestionIndex(prev => Math.max(0, prev - 1))}
             disabled={currentQuestionIndex === 0}
-            className="flex items-center gap-1 px-3 py-3 rounded-2xl font-bold text-slate-500 hover:text-slate-800 hover:bg-white disabled:invisible transition-all"
+            className="flex items-center gap-1 px-3 py-3 rounded-2xl font-bold text-slate-500 hover:text-slate-800 hover:bg-white disabled:invisible transition-colors"
           >
             <ChevronLeft size={24} />
             <span>Назад</span>
@@ -337,7 +358,7 @@ export const PracticeTestPage = () => {
                 handleManualSubmit();
               }
             }}
-            className="flex items-center gap-2 bg-indigo-600 text-white px-6 py-3 rounded-2xl font-bold shadow-lg shadow-indigo-200 hover:bg-indigo-700 transition-all active:scale-95"
+            className="flex items-center gap-2 bg-orange-500 text-indigo-900 px-6 py-3 rounded-xl font-bold hover:bg-orange-400 transition-colors"
           >
             <span className="md:inline">
               {currentQuestionIndex === testQuestions.length - 1 ? 'Завершить' : 'Далее'}
@@ -348,7 +369,7 @@ export const PracticeTestPage = () => {
 
         <div className="mt-8 bg-white rounded-2xl p-6 border border-slate-200">
           <div className="flex flex-wrap items-center justify-between gap-3 mb-4">
-            <h3 className="font-bold text-slate-700 text-sm uppercase tracking-wide">
+            <h3 className="font-bold text-slate-800 text-base">
               Все вопросы
             </h3>
             <div className="flex flex-wrap gap-3 text-xs font-semibold text-slate-500">
@@ -369,11 +390,11 @@ export const PracticeTestPage = () => {
                   aria-label={`Вопрос ${index + 1}${isAnswered ? ", отвечен" : ", без ответа"}`}
                   aria-current={isCurrent ? "step" : undefined}
                   onClick={() => setCurrentQuestionIndex(index)}
-                  className={`h-10 rounded-lg flex items-center justify-center text-sm font-bold transition-all ${isCurrent
+                  className={`h-10 rounded-lg flex items-center justify-center text-sm font-bold transition-colors ${isCurrent
                     ? "bg-indigo-600 text-white ring-2 ring-indigo-300"
                     : isAnswered
                       ? "bg-green-100 text-green-700 border-2 border-green-300"
-                      : "bg-slate-100 text-slate-400 border-2 border-slate-200"
+                      : "bg-slate-100 text-slate-600 border-2 border-slate-200"
                     }`}
                 >
                   {index + 1}
@@ -386,7 +407,7 @@ export const PracticeTestPage = () => {
               Перейти к первому вопросу без ответа (№{firstUnanswered + 1})
             </button>
           )}
-          <p className="mt-4 hidden sm:block text-xs text-slate-400">Подсказка: клавиши 1–4 выбирают ответ, стрелки ← → листают вопросы.</p>
+          <p className="mt-4 hidden sm:block text-xs text-slate-500">Подсказка: клавиши 1–4 выбирают ответ, стрелки ← → листают вопросы.</p>
         </div>
       </main>
     </div>

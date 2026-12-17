@@ -1,8 +1,10 @@
-import { createElement, useState } from "react";
+import { createElement, Suspense, useEffect, useState } from "react";
 import { Link, NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { BookOpen, ChartNoAxesColumn, ChevronRight, Code2, GraduationCap, History, KeyRound, LayoutDashboard, LogOut, Menu, Trophy, UserRound, X } from "lucide-react";
 import Cookies from "js-cookie";
 import { useAuthStore } from "@/app/stores/auth/authStore";
+import { prefetchPortalPages } from "@/app/pages";
+import { PageSkeleton } from "@/shared/ui/Skeleton";
 
 const primaryLinks = [
   { to: "/user/profile", label: "Главная", Icon: LayoutDashboard },
@@ -16,6 +18,8 @@ const extraLinks = [
   { to: "/user/creator", label: "О проекте", Icon: Code2 },
 ];
 
+const skeletonVariants = { "/user/profile": "dashboard", "/user/tests": "cards" };
+
 export default function ProfileLayout() {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
@@ -26,6 +30,8 @@ export default function ProfileLayout() {
     { to: "/teacher/leaderboard", label: "Рейтинг преподавателей", Icon: ChartNoAxesColumn },
   ] : [];
   const pageName = [...primaryLinks, ...extraLinks, ...teacherLinks].find((item) => item.to === location.pathname)?.label || "Кабинет";
+
+  useEffect(prefetchPortalPages, []);
 
   const handleLogout = () => {
     logout();
@@ -48,7 +54,7 @@ export default function ProfileLayout() {
 
     <div className="portal-content">
       <header className="portal-topbar"><Link to="/user/profile" className="mobile-brand"><img className="brand-logo" src="/okurmen-logo.svg" alt="Окурмэн — окуу борбору" /></Link><div className="desktop-page-name">{pageName}</div><div className="topbar-actions"><Link className="topbar-profile" to="/user/account"><UserRound size={18} /> Мой профиль</Link><Link className="topbar-code" to="/join-test"><KeyRound size={17} /> Ввести код</Link><button className="mobile-menu-button" type="button" aria-label="Открыть меню" onClick={() => setMenuOpen(true)}><Menu size={22} /></button></div></header>
-      <main className="portal-main"><Outlet /></main>
+      <main className="portal-main"><Suspense key={location.pathname} fallback={<PageSkeleton variant={skeletonVariants[location.pathname]} />}><Outlet /></Suspense></main>
     </div>
 
     <nav className="mobile-bottom-nav" aria-label="Быстрая навигация">{primaryLinks.filter(({ to }) => to !== "/user/history").map(({ to, label, Icon }) => <NavLink key={to} to={to} className={({ isActive }) => `mobile-bottom-link ${isActive ? "is-active" : ""}`}>{createElement(Icon, { size: 21, strokeWidth: 1.9 })}<span>{label === "Тест по коду" ? "По коду" : label}</span></NavLink>)}</nav>

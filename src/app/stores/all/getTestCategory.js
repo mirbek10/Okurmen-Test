@@ -1,8 +1,10 @@
 ﻿import { create } from "zustand";
 import { axiosUser } from "../../../shared/lib/api/axiosUser";
+import { peekCache } from "../../../shared/lib/api/cache";
 
-export const useTestCategoryStore = create((set) => ({
-    testCategories: [],
+export const useTestCategoryStore = create((set, get) => ({
+    // Темы с прошлого посещения видны сразу, обновление придёт следом.
+    testCategories: peekCache("user", "questions/getCategory") || [],
     loading: false,
     error: null,
 
@@ -18,7 +20,8 @@ export const useTestCategoryStore = create((set) => ({
         } catch (error) {
             console.error("Ошибка при получении категорий:", error);
             set({
-                error: error.response?.data?.message || "Ошибка сервера",
+                // Есть сохранённый список: сбой сети его не прячет.
+                error: get().testCategories.length ? null : error.response?.data?.error || "Ошибка сервера",
                 loading: false
             });
         }

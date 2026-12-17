@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Camera, Check, GraduationCap, Loader2, LockKeyhole, UserRound } from "lucide-react";
 import { useAuthStore } from "@/app/stores/auth/authStore";
+import { ListSkeleton } from "@/shared/ui/Skeleton";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
 
 export function AccountPage() {
@@ -74,19 +75,19 @@ export function AccountPage() {
 
   return <div className="dashboard account-page">
     <section className="dashboard-heading">
-      <div><span className="section-kicker">Аккаунт</span><h1>Мой профиль</h1><p>Здесь можно изменить фото и выбрать преподавателя.</p></div>
+      <div><h1>Мой профиль</h1><p>Здесь можно изменить фото и выбрать преподавателя.</p></div>
     </section>
 
     <section className="dashboard-account account-security">
-      <div className="section-heading"><div><span className="section-kicker">Безопасность</span><h2>Смена пароля</h2></div></div>
+      <div className="section-heading"><h2>Смена пароля</h2></div>
       <p className="account-section-note">Отправим на {user?.email || "вашу почту"} одноразовую ссылку. Она действует 15 минут.</p>
-      <button type="button" className="primary-button" onClick={requestPasswordReset} disabled={sendingReset || !user?.email}><LockKeyhole size={18} /> {sendingReset ? "Отправляем..." : "Отправить ссылку для смены пароля"}</button>
+      <button type="button" className="primary-button" onClick={requestPasswordReset} disabled={sendingReset || !user?.email}><LockKeyhole size={18} /> {sendingReset ? "Отправляем…" : "Отправить ссылку для смены пароля"}</button>
       {resetMessage && <p className="form-success" role="status">{resetMessage}</p>}
       {resetError && <p className="form-error" role="alert">{resetError}</p>}
     </section>
 
     <section className="dashboard-account">
-      <div className="section-heading"><div><span className="section-kicker">Личные данные</span><h2>Ваш аккаунт</h2></div></div>
+      <div className="section-heading"><h2>Ваш аккаунт</h2></div>
       <div className="profile-summary">
         <span className="profile-avatar">{user?.avatar ? <img src={user.avatar} alt="Фото профиля" /> : <UserRound size={30} />}</span>
         <span className="profile-summary-copy"><strong>{user?.username || user?.name || "Ученик"}</strong><small>{user?.email || "Почта не указана"}</small></span>
@@ -99,9 +100,9 @@ export function AccountPage() {
     </section>
 
     {user?.role === "user" && <section className="dashboard-account teacher-choice-section">
-      <div className="section-heading"><div><span className="section-kicker">Обучение</span><h2>Ваш преподаватель</h2></div></div>
+      <div className="section-heading"><h2>Ваш преподаватель</h2></div>
       <p className="account-section-note">Выберите преподавателя. Изменение сохранится в вашем профиле.</p>
-      {teachersLoading ? <div className="teacher-choice-loading"><Loader2 size={22} className="spin-icon" /> Загружаем список...</div> : teachers.length ? <div className="teacher-choice-list">
+      {teachersLoading ? <ListSkeleton rows={3} label="Загружаем преподавателей…" /> : teachers.length ? <div className="teacher-choice-list">
         {teachers.map((teacher) => {
           const selected = user?.teacherId === String(teacher.id);
           return <button key={teacher.id} type="button" className={`teacher-choice-item ${selected ? "is-selected" : ""}`} onClick={() => selectTeacher(String(teacher.id))} disabled={Boolean(savingTeacherId)}>

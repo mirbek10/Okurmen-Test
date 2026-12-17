@@ -10,20 +10,11 @@ import {
 } from "lucide-react";
 import { useSetAnswere } from "@/app/stores/user/setAnswer";
 import { useTestStatus } from "@/app/stores/user/getTestStatus";
-import { useQuestionStore } from "@/app/stores/admin/useQuestionStore";
-import { useTestCategoryStore } from "@/app/stores/all/getTestCategory";
+import { axiosUser } from "@/shared/lib/api/axiosUser";
+import { participantConfig } from "@/shared/lib/api/participant";
 import FocusGuard from "@/shared/lib/focusGuard/FocusGuard";
-import { toast } from "react-toastify";
 import Swal from "sweetalert2";
-
-const shuffleArray = (array) => {
-  const shuffled = [...array];
-  for (let i = shuffled.length - 1; i > 0; i--) {
-    const j = Math.floor(Math.random() * (i + 1));
-    [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
-  }
-  return shuffled;
-};
+import { TestSkeleton } from "@/shared/ui/Skeleton";
 
 const generateTestSessionId = (categoryId, studentId) => {
   const timestamp = Date.now();
@@ -37,12 +28,6 @@ export const StudentTestPage = () => {
 
   const { postAnswe, forcePostAnswere } = useSetAnswere();
   const { status, testDuration, startedAt, getStatus } = useTestStatus();
-  const {
-    questions,
-    fetchQuestions,
-    loading: questionsLoading,
-  } = useQuestionStore();
-  const { testCategories, fetchTestCategories } = useTestCategoryStore();
 
   const [loading, setLoading] = useState(true);
   const [testQuestions, setTestQuestions] = useState([]);
@@ -51,7 +36,14 @@ export const StudentTestPage = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState(null);
   const [submissionError, setSubmissionError] = useState("");
-  const [studentData, setStudentData] = useState(null);
+  const [studentData] = useState(() => {
+    try {
+      const user = JSON.parse(localStorage.getItem("user") || "null");
+      return user?.student || user;
+    } catch {
+      return null;
+    }
+  });
   const [testSessionId, setTestSessionId] = useState(null);
   const [secondsLeft, setSecondsLeft] = useState(60);
   const [totalSecondsLeft, setTotalSecondsLeft] = useState(null);
@@ -72,111 +64,50 @@ export const StudentTestPage = () => {
     }
   }, []);
 
+  // Вопросы выдаёт сервер: без правильных ответов и одинаковые для одной попытки.
   useEffect(() => {
+    if (!categoryId) return undefined;
+    const studentId = studentData?.studentId;
+    if (!code || !studentId) {
+      setError("Вы не подключены к тесту. Введите код ещё раз");
+      setLoading(false);
+      return undefined;
+    }
+
+    let active = true;
+    const sessionKey = `test_session_${categoryId}`;
+    let sessionId = localStorage.getItem(sessionKey);
+    let saved = null;
     try {
-      const userRaw = localStorage.getItem("user");
-      if (userRaw) {
-        const user = JSON.parse(userRaw);
-        setStudentData(user.student || user);
-      }
-    } catch (e) {
-      console.error("Ошибка парсинга данных студента:", e);
+      saved = JSON.parse(localStorage.getItem(sessionId) || "null");
+    } catch {
+      // Повреждённая запись: начнём новую попытку.
     }
-  }, []);
-
-  useEffect(() => {
-    const loadData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-        await Promise.all([
-          fetchQuestions({
-            category: categoryId === "mixed" ? "" : categoryId,
-            limit: 9999,
-          }),
-          fetchTestCategories()
-        ]);
-      } catch (err) {
-        console.error("Ошибка загрузки данных:", err);
-        setError("Не удалось загрузить данные теста");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    if (categoryId) {
-      loadData();
+    if (!sessionId || saved?.studentId !== studentId) {
+      sessionId = generateTestSessionId(categoryId, studentId);
+      saved = null;
+      localStorage.setItem(sessionKey, sessionId);
+      localStorage.setItem(sessionId, JSON.stringify({ studentId, category: categoryId, answers: {} }));
     }
-  }, [categoryId, fetchQuestions, fetchTestCategories]);
 
-  useEffect(() => {
-    if (questions.length === 0 || questionsLoading) return;
-
-    try {
-      let filteredQuestions = questions;
-      if (categoryId !== "mixed") {
-        filteredQuestions = questions.filter((q) => q.category === categoryId);
-      }
-
-      if (filteredQuestions.length === 0) {
-        setError(`В категории "${categoryId}" нет доступных вопросов`);
-        return;
-      }
-
-      const savedSessionId = localStorage.getItem(`test_session_${categoryId}`);
-      const savedSessionData = savedSessionId
-        ? JSON.parse(localStorage.getItem(savedSessionId) || "{}")
-        : null;
-
-      let selectedQuestions;
-      let sessionId;
-      const maxQuestions = Math.min(isRopTest ? 30 : 20, filteredQuestions.length);
-
-      if (
-        savedSessionData?.questions &&
-        savedSessionData.questions.length === maxQuestions &&
-        savedSessionData?.studentId === studentData?.studentId
-      ) {
-        sessionId = savedSessionId;
-        selectedQuestions = savedSessionData.questions;
-
-        if (savedSessionData.answers) {
-          setSelectedAnswers(savedSessionData.answers);
-        }
-        if (savedSessionData.currentIndex !== undefined) {
-          setCurrentQuestionIndex(savedSessionData.currentIndex);
-        }
-      } else {
-        const shuffled = shuffleArray(filteredQuestions);
-        selectedQuestions = shuffled.slice(0, maxQuestions);
-
-        sessionId = generateTestSessionId(
-          categoryId,
-          studentData?.studentId || "guest"
-        );
-
-        localStorage.setItem(`test_session_${categoryId}`, sessionId);
-        localStorage.setItem(
-          sessionId,
-          JSON.stringify({
-            studentId: studentData?.studentId || "guest",
-            category: categoryId,
-            questions: selectedQuestions,
-            answers: {},
-            createdAt: new Date().toISOString(),
-          })
-        );
-
-        setSelectedAnswers({});
-      }
-
-      setTestQuestions(selectedQuestions);
-      setTestSessionId(sessionId);
-    } catch (err) {
-      console.error("Ошибка формирования теста:", err);
-      setError("Ошибка при создании теста");
-    }
-  }, [questions, questionsLoading, categoryId, studentData, isRopTest]);
+    setLoading(true);
+    setError(null);
+    axiosUser.get(`/test/questions/${encodeURIComponent(code)}/${studentId}`, { ...participantConfig(), params: { attempt: sessionId } })
+      .then(({ data }) => {
+        if (!active) return;
+        const ids = new Set(data.questions.map((question) => question._id));
+        const savedAnswers = Object.entries(saved?.answers || {}).filter(([id]) => ids.has(id));
+        setSelectedAnswers(Object.fromEntries(savedAnswers));
+        setCurrentQuestionIndex(Math.min(saved?.currentIndex || 0, data.questions.length - 1));
+        setTestQuestions(data.questions);
+        setTestSessionId(sessionId);
+      })
+      .catch((requestError) => {
+        if (active) setError(requestError.response?.data?.message || "Не удалось загрузить вопросы. Проверьте интернет");
+      })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [categoryId, code, studentData]);
 
   useEffect(() => {
     if (!testSessionId || !testQuestions.length) return;
@@ -186,7 +117,6 @@ export const StudentTestPage = () => {
         const sessionData = {
           studentId: studentData?.studentId || "guest",
           category: categoryId,
-          questions: testQuestions,
           answers: selectedAnswers,
           currentIndex: currentQuestionIndex,
           lastSaved: new Date().toISOString(),
@@ -208,31 +138,10 @@ export const StudentTestPage = () => {
       setIsSubmitting(true);
       setSubmissionError("");
 
-      const formattedAnswers = testQuestions.map((question, index) => {
-        const questionId = question._id || question.id || `q_${index}`;
-        const selectedOptionId = finalAnswers[questionId];
-        let selectedOptionText = null;
-        let isCorrect = false;
-
-        if (selectedOptionId !== undefined) {
-          const selectedOptionIndex = parseInt(selectedOptionId);
-          if (
-            !isNaN(selectedOptionIndex) &&
-            question.options[selectedOptionIndex]
-          ) {
-            selectedOptionText = question.options[selectedOptionIndex];
-            isCorrect = selectedOptionText === question.answer;
-          }
-        }
-
-        return {
-          question: question.question,
-          answer: selectedOptionText || "Нет ответа",
-          isCorrect: isCorrect,
-          questionId: questionId,
-          questionIndex: index + 1,
-        };
-      });
+      const formattedAnswers = testQuestions.map((question) => ({
+        questionId: question._id,
+        answer: question.options[finalAnswers[question._id]] ?? null,
+      }));
 
       const payload = {
         testCode: String(code || ""),
@@ -259,15 +168,10 @@ export const StudentTestPage = () => {
         }
 
         setTestResult({
-          correct: Number.isFinite(savedResponse?.result?.correctAnswers)
-            ? savedResponse.result.correctAnswers
-            : formattedAnswers.filter((answer) => answer.isCorrect).length,
-          total: Number.isFinite(savedResponse?.result?.totalQuestions)
-            ? savedResponse.result.totalQuestions
-            : formattedAnswers.length,
+          correct: savedResponse?.result?.correctAnswers ?? 0,
+          total: savedResponse?.result?.totalQuestions ?? testQuestions.length,
           name: studentData?.name || "Ученик",
         });
-        toast.success("Результат сохранён");
         localStorage.removeItem("code");
         setIsSubmitting(false);
       } catch (err) {
@@ -421,7 +325,7 @@ export const StudentTestPage = () => {
   const getCategoryName = () => {
     if (!categoryId) return "Тест";
     if (categoryId === "mixed") return "Смешанный тест";
-    return testCategories.find(c => c.category === categoryId)?.category || categoryId;
+    return categoryId;
   };
 
   const categoryDisplayName = getCategoryName();
@@ -433,14 +337,8 @@ export const StudentTestPage = () => {
     }
   }, [categoryId, testSessionId]);
 
-  if (loading || questionsLoading)
-    return (
-      <div className="min-h-screen bg-gray-50 flex items-center justify-center p-4">
-        <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
-          <div className="text-gray-600 mb-4">Загрузка вопросов...</div>
-        </div>
-      </div>
-    );
+  if (loading)
+    return <TestSkeleton />;
 
   if (testResult) {
     const percent = testResult.total ? Math.round((testResult.correct / testResult.total) * 100) : 0;
@@ -453,12 +351,20 @@ export const StudentTestPage = () => {
         <div className="bg-white rounded-lg shadow-lg p-8 max-w-md w-full text-center">
           <AlertTriangle className="mx-auto text-red-500 mb-4" size={48} />
           <div className="text-gray-800 font-semibold mb-2">{error}</div>
-          <button
-            onClick={() => navigate("/")}
-            className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
-          >
-            На главную
-          </button>
+          <div className="mt-5 flex flex-wrap justify-center gap-3">
+            <button
+              onClick={() => window.location.reload()}
+              className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700"
+            >
+              Попробовать снова
+            </button>
+            <button
+              onClick={() => navigate("/")}
+              className="border border-slate-300 px-6 py-2 rounded-lg text-slate-700 hover:bg-slate-50"
+            >
+              На главную
+            </button>
+          </div>
         </div>
       </div>
     );

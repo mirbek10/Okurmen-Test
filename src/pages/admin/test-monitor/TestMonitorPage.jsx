@@ -10,7 +10,9 @@ import { useAdminDeleteStudentStore } from "@/app/stores/admin/adminDeleteStuden
 import { StudentAnswersModal } from "./ui/StudentAnswersModal"; // Импортируем новый компонент
 import { toast } from "react-toastify";
 import Swal from "sweetalert2";
+import { AdminSkeleton } from "@/shared/ui/Skeleton";
 import { useAdminArchiveTestStore } from "@/app/stores/admin/adminArchiveTest";
+import { getToken } from "@/shared/lib/api/session";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
 
 const categoryNames = {
@@ -123,6 +125,8 @@ export default function TestMonitorPage() {
       }
     };
 
+    // События теста сервер присылает только админу.
+    socket.onopen = () => socket.send(JSON.stringify({ type: "auth", token: getToken("admin") }));
     socket.onmessage = (event) => {
       try {
         const message = JSON.parse(event.data);
@@ -336,14 +340,7 @@ export default function TestMonitorPage() {
     test?.students.filter((s) => s.status === "force-finished") || [];
 
   if (loading && !test) {
-    return (
-      <div className="min-h-screen bg-gradient-to-br from-blue-50 to-indigo-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mx-auto mb-4"></div>
-          <p className="text-gray-600 text-lg">Загрузка теста...</p>
-        </div>
-      </div>
-    );
+    return <AdminSkeleton label="Загружаем тест…" />;
   }
 
   if (error || !test) {

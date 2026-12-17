@@ -1,9 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { ArrowLeft, ArrowRight, KeyRound } from "lucide-react";
-import { useAuthStore } from "@/app/stores/auth/authStore";
 import { useUserJoinStore } from "@/app/stores/user/userJoin";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
+import { participantConfig } from "@/shared/lib/api/participant";
 
 function readSavedJoin(requiredCategory) {
   try {
@@ -30,7 +30,6 @@ function getParticipantKey(code) {
 export default function JoinTest({ requiredCategory } = {}) {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { user } = useAuthStore();
   const { join, loading, error, clearError } = useUserJoinStore();
   const [savedJoin] = useState(() => readSavedJoin(requiredCategory));
   const [code, setCode] = useState(searchParams.get("code") || savedJoin?.code || "");
@@ -42,7 +41,7 @@ export default function JoinTest({ requiredCategory } = {}) {
   useEffect(() => {
     if (!savedJoin) return;
     let cancelled = false;
-    axiosUser.get(`/student/status/${encodeURIComponent(savedJoin.code)}/${savedJoin.participant.studentId}`)
+    axiosUser.get(`/student/status/${encodeURIComponent(savedJoin.code)}/${savedJoin.participant.studentId}`, participantConfig())
       .then((response) => {
         if (cancelled) return;
         const status = response.data?.student?.status;
@@ -69,7 +68,7 @@ export default function JoinTest({ requiredCategory } = {}) {
     try {
       if (requiredCategory && fullName.trim().split(/\s+/).filter(Boolean).length < 2) return setLocalError("Введите полное имя: имя и фамилию.");
       const normalizedCode = code.trim();
-      const joinedUser = await join(requiredCategory ? fullName.trim().replace(/\s+/g, " ") : user?.username || user?.name || "", normalizedCode, requiredCategory ? "" : user?.email || "", requiredCategory, getParticipantKey(normalizedCode));
+      const joinedUser = await join(requiredCategory ? fullName.trim().replace(/\s+/g, " ") : "", normalizedCode, requiredCategory, getParticipantKey(normalizedCode));
       localStorage.setItem("user", JSON.stringify(joinedUser));
       localStorage.setItem("code", normalizedCode);
       window.dispatchEvent(new Event("test-participant-updated"));

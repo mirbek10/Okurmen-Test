@@ -1,4 +1,4 @@
-import { Outlet, useLocation } from "react-router-dom";
+import { Outlet, ScrollRestoration, useLocation } from "react-router-dom";
 import ActiveTestNotice from "@/widgets/layout/ActiveTestNotice";
 
 export default function AppShell() {
@@ -8,6 +8,7 @@ export default function AppShell() {
 
   return <>
     <Outlet />
+    <ScrollRestoration />
     {!isTakingTest && !isWaitingPage && <ActiveTestNotice />}
   </>;
 }

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { ArrowRight, CircleCheck, Radio } from "lucide-react";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
+import { participantConfig } from "@/shared/lib/api/participant";
 
 function readCredentials() {
   try {
@@ -28,7 +29,8 @@ export default function ActiveTestNotice() {
 
       try {
         const response = await axiosUser.get(
-          `/student/status/${encodeURIComponent(credentials.code)}/${credentials.participant.studentId}`
+          `/student/status/${encodeURIComponent(credentials.code)}/${credentials.participant.studentId}`,
+          participantConfig()
         );
         const status = response.data?.student?.status;
         if (stopped) return;

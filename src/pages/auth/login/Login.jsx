@@ -4,6 +4,7 @@ import { ArrowRight, Eye, EyeOff, ShieldCheck } from "lucide-react";
 import { hasSession, clearSession } from "@/shared/lib/api/session";
 import { useAuthStore } from "@/app/stores/auth/authStore";
 import { useAdminLoginStore } from "@/app/stores/admin/adminLogin";
+import { PortalSkeleton } from "@/shared/ui/Skeleton";
 
 const PENDING_KEY = "pending_registration";
 
@@ -19,7 +20,8 @@ function getPendingRegistration() {
 export default function Login() {
   const location = useLocation();
   const navigate = useNavigate();
-  const initialMode = location.pathname === "/auth/register" ? "register" : "login";
+  // Главная страница сайта сразу открывает регистрацию.
+  const initialMode = location.pathname === "/auth/login" ? "login" : "register";
   const [mode, setMode] = useState(() => getPendingRegistration() ? "verify" : initialMode);
   const [identifier, setIdentifier] = useState("");
   const [username, setUsername] = useState("");
@@ -34,6 +36,9 @@ export default function Login() {
   const [formError, setFormError] = useState("");
   const { user, login, register, verifyRegistration, checkAdminRegistrationApproval, loading, error, clearError, fetchUserProfile } = useAuthStore();
   const { login: adminLogin, loading: adminLoading, error: adminError, admin, clearError: clearAdminError } = useAdminLoginStore();
+
+  // Вход уже выполнен: ждём профиль и не показываем форму зря.
+  const [restoring, setRestoring] = useState(() => !user && hasSession("user"));
 
   useEffect(() => {
     if (mode !== "verify") setMode(initialMode);
@@ -80,7 +85,7 @@ export default function Login() {
         if ([401, 403].includes(profileError.response?.status) || profileError.name === "SessionExpiredError") clearSession("user");
         else setFormError("Сервер пока не отвечает. Подождите немного и обновите страницу.");
         clearError();
-      });
+      }).finally(() => setRestoring(false));
     } else if (hasSession("admin") && location.pathname === "/") {
       // Администратор открыл главную — сразу в панель, без повторного входа.
       navigate("/admin/dashboard", { replace: true });
@@ -151,6 +156,8 @@ export default function Login() {
   const visibleError = formError || (mode === "admin" ? adminError : error);
   const timeLabel = `${String(Math.floor(secondsLeft / 60)).padStart(2, "0")}:${String(secondsLeft % 60).padStart(2, "0")}`;
 
+  if (restoring) return <PortalSkeleton />;
+
   return <div className="auth-page">
     <div className="auth-shell">
       <section className="auth-intro" aria-label="О платформе">
@@ -168,8 +175,8 @@ export default function Login() {
           <p className="auth-subtitle">{mode === "register" ? "После регистрации отправим код на вашу почту." : mode === "verify" ? `Мы отправили код на ${pending?.email || "вашу почту"}. Введите его в течение 15 минут.` : mode === "admin" ? "Введите email администратора и пароль." : "Войдите, чтобы продолжить обучение."}</p>
 
           {(mode === "login" || mode === "register") && <div className="auth-tabs" role="tablist" aria-label="Вход или регистрация">
-            <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")}>Вход</button>
             <button type="button" role="tab" aria-selected={mode === "register"} className={mode === "register" ? "active" : ""} onClick={() => changeMode("register")}>Регистрация</button>
+            <button type="button" role="tab" aria-selected={mode === "login"} className={mode === "login" ? "active" : ""} onClick={() => changeMode("login")}>Вход</button>
           </div>}
 
           {sessionExpired && !visibleError && (mode === "login" || mode === "admin") && <p className="form-notice" role="status">Сессия завершилась: вы долго не заходили или сменили пароль. Войдите снова — это займёт пару секунд.</p>}
@@ -182,23 +189,23 @@ export default function Login() {
             </> : <>
               {mode === "register" ? <>
                 <label htmlFor="auth-name">Ваше имя</label>
-                <input id="auth-name" autoComplete="name" value={username} onChange={(event) => { setUsername(event.target.value); setFormError(""); clearError(); }} placeholder="Как к вам обращаться" disabled={busy} required />
+                <input id="auth-name" name="name" autoComplete="name" value={username} onChange={(event) => { setUsername(event.target.value); setFormError(""); clearError(); }} placeholder="Как к вам обращаться" disabled={busy} required />
                 <label htmlFor="auth-email">Электронная почта</label>
-                <input id="auth-email" type="email" autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFormError(""); clearError(); }} placeholder="name@example.com" disabled={busy} required />
+                <input id="auth-email" name="email" type="email" spellCheck={false} autoComplete="email" value={email} onChange={(event) => { setEmail(event.target.value); setFormError(""); clearError(); }} placeholder="name@example.com" disabled={busy} required />
               </> : <>
                 <label htmlFor="auth-identifier">{mode === "admin" ? "Email администратора" : "Имя или электронная почта"}</label>
-                <input id="auth-identifier" type={mode === "admin" ? "email" : "text"} autoComplete={mode === "admin" ? "email" : "username"} value={identifier} onChange={(event) => { setIdentifier(event.target.value); setFormError(""); if (mode === "admin") clearAdminError(); else clearError(); }} placeholder={mode === "admin" ? "admin@example.com" : "Имя или name@example.com"} disabled={busy} required />
+                <input id="auth-identifier" name="username" spellCheck={false} type={mode === "admin" ? "email" : "text"} autoComplete={mode === "admin" ? "email" : "username"} value={identifier} onChange={(event) => { setIdentifier(event.target.value); setFormError(""); if (mode === "admin") clearAdminError(); else clearError(); }} placeholder={mode === "admin" ? "admin@example.com" : "Имя или name@example.com"} disabled={busy} required />
               </>}
               <label htmlFor="auth-password">Пароль</label>
-              <div className="password-field"><input id="auth-password" type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={(event) => { setPassword(event.target.value); setFormError(""); if (mode === "admin") clearAdminError(); else clearError(); }} placeholder={mode === "admin" ? "Введите пароль" : "Минимум 6 символов"} disabled={busy} required /><button type="button" aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
+              <div className="password-field"><input id="auth-password" name="password" type={showPassword ? "text" : "password"} autoComplete={mode === "register" ? "new-password" : "current-password"} value={password} onChange={(event) => { setPassword(event.target.value); setFormError(""); if (mode === "admin") clearAdminError(); else clearError(); }} placeholder={mode === "admin" ? "Введите пароль" : "Минимум 6 символов"} disabled={busy} required /><button type="button" aria-label={showPassword ? "Скрыть пароль" : "Показать пароль"} onClick={() => setShowPassword(!showPassword)}>{showPassword ? <EyeOff size={19} /> : <Eye size={19} />}</button></div>
               {mode === "login" && <Link className="auth-forgot-link" to="/auth/forgot-password">Забыли пароль?</Link>}
             </>}
             {visibleError && <p className="form-error" role="alert">{visibleError}</p>}
-            <button className="primary-button auth-submit" type="submit" disabled={busy || (mode === "verify" && secondsLeft <= 0)}>{busy ? "Подождите..." : mode === "register" ? "Получить код" : mode === "verify" ? "Подтвердить почту" : "Войти"}<ArrowRight size={19} /></button>
+            <button className="primary-button auth-submit" type="submit" disabled={busy || (mode === "verify" && secondsLeft <= 0)}>{busy ? "Подождите…" : mode === "register" ? "Получить код" : mode === "verify" ? "Подтвердить почту" : "Войти"}<ArrowRight size={19} /></button>
           </form>
 
           <div className="auth-bottom">{mode === "admin" ? <button type="button" onClick={() => changeMode("login")}>Вернуться ко входу</button> : mode === "verify" ? <button type="button" onClick={() => changeMode("register")}>Зарегистрироваться заново</button> : <><span>{mode === "register" ? "Уже есть аккаунт?" : "Нет аккаунта?"}</span><button type="button" onClick={() => changeMode(mode === "register" ? "login" : "register")}>{mode === "register" ? "Войти" : "Зарегистрироваться"}</button></>}</div>
-          {mode === "login" && <div className="auth-code-entry"><Link to="/rop-code">Пройти тест РОП по коду без регистрации</Link></div>}
+          {(mode === "login" || mode === "register") && <div className="auth-code-entry"><Link to="/rop-code">Пройти тест РОП по коду без регистрации</Link></div>}
           {mode === "login" && <div className="auth-admin"><button type="button" onClick={() => changeMode("admin")}>Вход для администратора</button></div>}
         </div>
       </main>

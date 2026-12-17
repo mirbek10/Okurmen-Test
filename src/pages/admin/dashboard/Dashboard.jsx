@@ -20,6 +20,7 @@ import {
 import { useAdminPreviewStore } from "@/app/stores/admin/adminPreview";
 import { useQuestionStore } from "@/app/stores/admin/useQuestionStore";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
+import { Skeleton } from "@/shared/ui/Skeleton";
 
 import { useTestCategoryStore } from "@/app/stores/all/getTestCategory";
 
@@ -206,7 +207,7 @@ export function Dashboard() {
                   Вопросов в базе
                 </p>
                 <p className="text-lg font-bold leading-none">
-                  {questionsLoading ? "..." : total}
+                  {questionsLoading && !total ? <Skeleton width={42} height={18} /> : total}
                 </p>
               </div>
             </div>
@@ -310,7 +311,7 @@ export function Dashboard() {
                     >
                       <option value="">
                         {teachersLoading
-                          ? "Загрузка..."
+                          ? "Загрузка…"
                           : teachers.length === 0
                             ? "Нет преподавателей"
                             : "Выберите преподавателя"}

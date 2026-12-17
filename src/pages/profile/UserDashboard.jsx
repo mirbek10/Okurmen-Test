@@ -36,9 +36,8 @@ export function UserDashboard() {
     <div className="dashboard">
       <section className="dashboard-heading">
         <div>
-          <span className="section-kicker">Личный кабинет</span>
           <h1>Здравствуйте, {firstName}</h1>
-          <p>Выберите, что хотите сделать сегодня. Всё необходимое находится здесь.</p>
+          <p>Потренируйтесь по теме или войдите в тест преподавателя.</p>
         </div>
         <Link className="text-link" to="/user/account">Мой профиль <ArrowRight size={17} /></Link>
       </section>
@@ -64,7 +63,7 @@ export function UserDashboard() {
 
       <section className="dashboard-history">
         <div className="section-heading">
-          <div><span className="section-kicker">Ваши результаты</span><h2>Последние тренировки</h2></div>
+          <h2>Последние тренировки</h2>
           <Link className="text-link" to="/user/history">Вся история <ArrowRight size={17} /></Link>
         </div>
         {latest.length ? (

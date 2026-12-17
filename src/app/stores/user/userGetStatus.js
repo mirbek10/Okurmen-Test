@@ -1,5 +1,6 @@
 ﻿import { create } from "zustand";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
+import { participantConfig } from "@/shared/lib/api/participant";
 
 export const useUserGetStatus = create((set, get) => ({
     loading: false,
@@ -8,7 +9,7 @@ export const useUserGetStatus = create((set, get) => ({
     getStatus   : async (id, code) => {
         try {
             set({ loading: true, error: null });
-            const response = await axiosUser.get(`student/status/${code}/${id}`);
+            const response = await axiosUser.get(`student/status/${code}/${id}`, participantConfig());
             const user = response.data;
             
             set({ user });

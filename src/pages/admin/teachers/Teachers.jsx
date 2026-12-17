@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from "react";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
+import { ListSkeleton } from "@/shared/ui/Skeleton";
 import { KeyRound, PencilLine, Trash2, X, UserPlus, Plus } from "lucide-react";
 import { AdminEmptyState, AdminMetric, AdminPageHeader } from "@/pages/admin/shared/AdminPanels";
 
@@ -301,13 +302,13 @@ export function TeachersPage() {
 
         <section className="space-y-4" aria-label="Рейтинг преподавателей">
           <div className="grid gap-3 sm:grid-cols-3">
-            <AdminMetric label="Преподаватели" value={teachers.length} />
-            <AdminMetric label="Проведено тестов" value={ranking.reduce((sum, teacher) => sum + (Number(teacher.testsCount) || 0), 0)} />
-            <AdminMetric label="Участий учеников" value={ranking.reduce((sum, teacher) => sum + (Number(teacher.studentsCount) || 0), 0)} />
+            <AdminMetric loading={teachersLoading && teachers.length === 0} label="Преподаватели" value={teachers.length} />
+            <AdminMetric loading={teachersLoading && teachers.length === 0} label="Проведено тестов" value={ranking.reduce((sum, teacher) => sum + (Number(teacher.testsCount) || 0), 0)} />
+            <AdminMetric loading={teachersLoading && teachers.length === 0} label="Участий учеников" value={ranking.reduce((sum, teacher) => sum + (Number(teacher.studentsCount) || 0), 0)} />
           </div>
           <div className="overflow-hidden rounded-3xl border border-slate-200 bg-white">
             <div className="border-b border-slate-100 p-6 md:px-8"><h2 className="text-lg font-black text-slate-900">Рейтинг учителей</h2><p className="mt-1 text-sm text-slate-500">Средний результат учеников по завершённым тестам</p></div>
-            {teachersLoading ? <div className="p-10 text-center text-sm text-slate-500">Загрузка рейтинга…</div> : rankingError ? <p role="alert" className="p-6 text-sm font-semibold text-red-700">{rankingError}</p> : ranking.length === 0 ? <AdminEmptyState title="Пока нет результатов" description="Рейтинг появится после прохождения тестов." /> : (
+            {teachersLoading ? <ListSkeleton rows={4} label="Загружаем рейтинг…" /> : rankingError ? <p role="alert" className="p-6 text-sm font-semibold text-red-700">{rankingError}</p> : ranking.length === 0 ? <AdminEmptyState title="Пока нет результатов" description="Рейтинг появится после прохождения тестов." /> : (
               <div className="divide-y divide-slate-100">
                 {ranking.map((teacher, index) => (
                   <div key={teacher._id || teacher.id} className="grid gap-3 px-6 py-4 sm:grid-cols-[minmax(0,1fr)_120px_130px_110px] sm:items-center md:px-8">
@@ -331,9 +332,7 @@ export function TeachersPage() {
           </div>
 
           {teachersLoading ? (
-            <div className="py-10 text-center text-slate-400 font-bold text-sm">
-              Загрузка...
-            </div>
+            <ListSkeleton rows={4} />
           ) : teachers.length === 0 ? (
             <div className="py-10 text-center text-slate-400 font-bold text-sm">
               Пока нет преподавателей
@@ -417,9 +416,7 @@ export function TeachersPage() {
 
             <div className="mt-6 max-h-[420px] overflow-y-auto">
               {usersLoading ? (
-                <div className="py-10 text-center text-slate-400 font-bold text-sm">
-                  Загрузка...
-                </div>
+                <ListSkeleton rows={4} />
               ) : filteredUsers.length === 0 ? (
                 <div className="py-10 text-center text-slate-400 font-bold text-sm">
                   Нет пользователей

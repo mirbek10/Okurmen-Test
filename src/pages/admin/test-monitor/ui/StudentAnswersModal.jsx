@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import { X, CheckCircle, XCircle, HelpCircle } from "lucide-react";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
+import { ListSkeleton } from "@/shared/ui/Skeleton";
 
 export const StudentAnswersModal = ({ 
   studentId, 
@@ -97,10 +98,7 @@ export const StudentAnswersModal = ({
         {/* Контент модалки */}
         <div className="overflow-y-auto p-6 max-h-[calc(90vh-140px)]">
           {loading ? (
-            <div className="flex flex-col items-center justify-center py-16">
-              <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-blue-600 mb-4"></div>
-              <p className="text-gray-600">Загрузка ответов студента...</p>
-            </div>
+            <ListSkeleton rows={5} label="Загружаем ответы ученика…" />
           ) : error ? (
             <div className="text-center py-16">
               <HelpCircle className="w-16 h-16 text-gray-400 mx-auto mb-4" />

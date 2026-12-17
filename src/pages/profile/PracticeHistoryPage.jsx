@@ -23,7 +23,7 @@ export function PracticeHistoryPage() {
   const [history, setHistory] = useState([]);
   const [filter, setFilter] = useState("all");
   const [selectedTest, setSelectedTest] = useState(null);
-    const { testCategories, fetchTestCategories, loading } = useTestCategoryStore();
+    const { testCategories, fetchTestCategories } = useTestCategoryStore();
 
   useEffect(() => {
     const savedHistory = JSON.parse(
@@ -58,20 +58,16 @@ export function PracticeHistoryPage() {
     ...history.map((item) => item.category || item.type).filter(Boolean),
   ]));
 
-  if (loading && testCategories.length === 0) {
-    return <div className="min-h-screen bg-slate-50 py-4 md:py-12 px-3 md:px-4">Загрузка...</div>
-  }
-
   return (
-    <div className="min-h-screen bg-slate-50 py-4 md:py-12 px-3 md:px-4">
-      <div className="max-w-4xl mx-auto">
+    <div>
+      <div>
         {/* Заголовок */}
         <div className="flex items-center justify-between gap-4 mb-6 md:mb-8">
           <div>
-            <h1 className="text-2xl md:text-3xl font-black text-slate-800 tracking-tight">
-              История
+            <h1 className="text-3xl md:text-4xl font-extrabold text-slate-900 tracking-tight">
+              История тренировок
             </h1>
-            <p className="text-slate-500 text-sm font-medium">Ваши результаты</p>
+            <p className="mt-2 text-slate-500 text-sm">Результаты хранятся на этом устройстве.</p>
           </div>
 
           {history.length > 0 && (
@@ -107,12 +103,12 @@ export function PracticeHistoryPage() {
             <button
               key={category}
               onClick={() => setFilter(category)}
-              className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all whitespace-nowrap border ${filter === category
-                  ? "bg-slate-800 text-white border-slate-800 shadow-sm"
+              className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-colors whitespace-nowrap border ${filter === category
+                  ? "bg-indigo-600 text-white border-indigo-600"
                   : "bg-white text-slate-500 border-slate-100 hover:bg-slate-50"
                 }`}
             >
-              {category === "all" ? "Все" : category.toUpperCase()}
+              {category === "all" ? "Все" : category}
             </button>
           ))}
         </div>
@@ -123,10 +119,11 @@ export function PracticeHistoryPage() {
             <EmptyState navigate={navigate} />
           ) : (
             filteredHistory.map((item, idx) => (
-              <div
+              <button
+                type="button"
                 key={idx}
                 onClick={() => setSelectedTest(item)}
-                className="bg-white border border-slate-100 p-4 md:p-5 rounded-[1.5rem] md:rounded-[2rem] flex items-center justify-between gap-3 hover:shadow-md transition-all active:scale-[0.98] cursor-pointer group"
+                className="w-full text-left bg-white border border-slate-200 p-4 md:p-5 rounded-2xl flex items-center justify-between gap-3 hover:border-indigo-300 transition-colors group"
               >
                 <div className="flex items-center gap-3 md:gap-5 min-w-0">
                   <div className={`p-3 md:p-4 rounded-2xl shrink-0 ${item.type === "front" || item.category === "front"
@@ -136,7 +133,7 @@ export function PracticeHistoryPage() {
                     {item.type === "front" || item.category === "front" ? <Monitor size={22} /> : <Database size={22} />}
                   </div>
                   <div className="min-w-0">
-                    <h4 className="font-black text-slate-800 uppercase text-xs md:text-sm tracking-wider truncate">
+                    <h4 className="font-bold text-slate-900 text-sm md:text-base truncate">
                       {item.category || item.type}
                     </h4>
                     <div className="flex items-center gap-2 text-slate-400 text-[11px] md:text-sm mt-0.5">
@@ -160,7 +157,7 @@ export function PracticeHistoryPage() {
                     <Eye size={20} />
                   </div>
                 </div>
-              </div>
+              </button>
             ))
           )}
         </div>
@@ -185,12 +182,12 @@ function TestDetailsModal({ test, onClose }) {
 
   return (
     <div
-      className="fixed inset-0 bg-black/60 backdrop-blur-md z-50 flex items-start md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-200"
+      className="fixed inset-0 bg-black/50 z-[1300] flex items-start md:items-center justify-center p-0 md:p-4 animate-in fade-in duration-200"
       onClick={onClose}
     >
       <div
         onClick={(e) => e.stopPropagation()}
-        className="bg-white rounded-t-[2rem] md:rounded-[2.5rem] w-full max-w-3xl max-h-[92vh] md:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom md:slide-in-from-bottom-0 md:zoom-in-95 duration-300"
+        className="bg-white rounded-t-[20px] md:rounded-[20px] w-full max-w-3xl max-h-[92vh] md:max-h-[85vh] overflow-hidden flex flex-col shadow-2xl animate-in slide-in-from-bottom md:slide-in-from-bottom-0 md:zoom-in-95 duration-300"
       >
         {/* Хедер модалки */}
         <div className="px-6 py-5 border-b border-slate-100 flex items-center justify-between bg-white/80 backdrop-blur-md sticky top-0 z-20">
@@ -198,7 +195,7 @@ function TestDetailsModal({ test, onClose }) {
             <h2 className="text-xl font-black text-slate-800 truncate">Результаты</h2>
             <p className="text-xs text-slate-500 font-bold uppercase tracking-widest">{test.category || test.type}</p>
           </div>
-          <button onClick={onClose} className="p-2 bg-slate-100 text-slate-500 rounded-full hover:bg-slate-200 transition-colors">
+          <button type="button" aria-label="Закрыть" onClick={onClose} className="p-2 bg-slate-100 text-slate-500 rounded-full hover:bg-slate-200 transition-colors">
             <X size={20} />
           </button>
         </div>
@@ -207,19 +204,19 @@ function TestDetailsModal({ test, onClose }) {
         <div className="grid grid-cols-2 md:grid-cols-4 gap-2 md:gap-4 p-4 md:p-6 bg-slate-50/50">
           <div className="bg-white p-3 rounded-2xl border border-slate-100 text-center">
             <div className="text-xl font-black text-indigo-600">{test.percent}%</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Успех</div>
+            <div className="text-xs text-slate-500 font-semibold">Успех</div>
           </div>
           <div className="bg-white p-3 rounded-2xl border border-slate-100 text-center">
             <div className="text-xl font-black text-emerald-500">{test.correct}/{test.total}</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Верно</div>
+            <div className="text-xs text-slate-500 font-semibold">Верно</div>
           </div>
           <div className="bg-white p-3 rounded-2xl border border-slate-100 text-center">
             <div className="text-xl font-black text-blue-500">{test.answered || test.total}</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Ответов</div>
+            <div className="text-xs text-slate-500 font-semibold">Ответов</div>
           </div>
           <div className="bg-white p-3 rounded-2xl border border-slate-100 text-center">
             <div className="text-xl font-black text-orange-500">{formatTime(test.timeSpent || 0)}</div>
-            <div className="text-[10px] text-slate-400 font-bold uppercase">Время</div>
+            <div className="text-xs text-slate-500 font-semibold">Время</div>
           </div>
         </div>
 
@@ -241,9 +238,9 @@ function TestDetailsModal({ test, onClose }) {
         <div className="p-4 md:p-6 border-t border-slate-100 bg-white">
           <button
             onClick={onClose}
-            className="w-full bg-slate-900 text-white py-4 rounded-2xl font-bold active:scale-[0.98] transition-all"
+            className="w-full bg-orange-500 text-indigo-900 py-3.5 rounded-xl font-bold hover:bg-orange-400 transition-colors"
           >
-            Понятно
+            Закрыть
           </button>
         </div>
       </div>
@@ -259,7 +256,7 @@ function QuestionCard({ item }) {
       : { border: 'border-orange-100', bg: 'bg-orange-50/30', text: 'text-orange-700', icon: <AlertCircle size={16} />, label: 'Пропуск' };
 
   return (
-    <div className={`rounded-3xl p-4 border-2 ${statusConfig.border} ${statusConfig.bg} `}>
+    <div className={`rounded-2xl p-4 border ${statusConfig.border} ${statusConfig.bg} `}>
       <div className="flex items-center justify-between gap-2 mb-3">
         <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">Вопрос {item.questionNumber}</span>
         <span className={`flex items-center gap-1 text-[10px] font-black uppercase px-2 py-1 rounded-lg ${statusConfig.text} bg-white border border-current/10`}>
@@ -280,8 +277,8 @@ function QuestionCard({ item }) {
 
 function StatCard({ icon, label, value, color = "text-slate-800", className = "" }) {
   return (
-    <div className={`bg-white p-4 rounded-2xl border border-slate-100 shadow-sm flex flex-col items-center justify-center text-center ${className}`}>
-      <div className="text-slate-400 text-[10px] font-bold uppercase tracking-tighter mb-1 flex items-center gap-1.5">
+    <div className={`bg-white p-4 rounded-2xl border border-slate-200 flex flex-col items-center justify-center text-center ${className}`}>
+      <div className="text-slate-500 text-xs font-semibold mb-1 flex items-center gap-1.5">
         {icon} {label}
       </div>
       <div className={`text-xl md:text-2xl font-black ${color}`}>{value}</div>
@@ -291,17 +288,17 @@ function StatCard({ icon, label, value, color = "text-slate-800", className = ""
 
 function EmptyState({ navigate }) {
   return (
-    <div className="bg-white rounded-[2rem] p-10 text-center border-2 border-dashed border-slate-100">
+    <div className="bg-white rounded-2xl p-10 text-center border border-slate-200">
       <div className="w-16 h-16 bg-slate-50 rounded-full flex items-center justify-center mx-auto mb-4">
         <History className="text-slate-200" size={32} />
       </div>
-      <h3 className="text-lg font-bold text-slate-800 mb-1">Пусто</h3>
-      <p className="text-slate-400 text-xs mb-6 px-4">Вы еще не проходили тесты. Самое время начать!</p>
+      <h3 className="text-lg font-bold text-slate-800 mb-1">Тренировок пока нет</h3>
+      <p className="text-slate-500 text-sm mb-6 px-4">После первой тренировки здесь появится ваш результат.</p>
       <button
         onClick={() => navigate("/user/tests")}
-        className="bg-indigo-600 text-white px-8 py-3 rounded-xl font-bold text-sm shadow-lg shadow-indigo-200 transition-transform active:scale-95"
+        className="bg-orange-500 text-indigo-900 px-8 py-3 rounded-xl font-bold text-sm hover:bg-orange-400 transition-colors"
       >
-        К тестам
+        Выбрать тему
       </button>
     </div>
   );

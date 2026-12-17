@@ -1,5 +1,6 @@
 import axios, { type AxiosInstance, type InternalAxiosRequestConfig } from "axios";
 import Cookies from "js-cookie";
+import { clearCache } from "./cache";
 
 // Сессия входа.
 // Сервер выдаёт пару токенов: access живёт 1 день, refresh — 30 дней.
@@ -46,7 +47,38 @@ export function saveSession(kind: SessionKind, data: { token?: string; refreshTo
   if (data?.refreshToken) Cookies.set(COOKIE[kind].refresh, data.refreshToken, cookieOptions());
 }
 
+/** Новый вход: сначала убираем всё, что осталось от прошлого аккаунта. */
+export function startSession(kind: SessionKind, data: { token?: string; refreshToken?: string }) {
+  clearCache();
+  saveSession(kind, data);
+}
+
+// Профиль ученика с прошлого посещения: кабинет открывается сразу,
+// а свежие данные подгружаются следом (см. ProtectedRoute).
+const PROFILE_KEY = "okurmen-profile";
+
+export function readSavedProfile() {
+  if (!hasSession("user")) return null;
+  try {
+    const profile = JSON.parse(localStorage.getItem(PROFILE_KEY) || "null");
+    return profile?._id ? profile : null;
+  } catch {
+    return null;
+  }
+}
+
+export function saveProfile(profile: unknown) {
+  try {
+    if (profile) localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
+    else localStorage.removeItem(PROFILE_KEY);
+  } catch {
+    // Без localStorage просто загрузим профиль с сервера.
+  }
+}
+
 export function clearSession(kind: SessionKind) {
+  clearCache();
+  if (kind === "user") saveProfile(null);
   Cookies.remove(COOKIE[kind].token);
   Cookies.remove(COOKIE[kind].refresh);
 }

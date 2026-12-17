@@ -4,11 +4,22 @@
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/okurmen.svg" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <meta name="theme-color" content="#111b55" />
+    <meta name="theme-color" content="#f7f9fd" />
+    <meta name="description" content="Окурмэн: тренировки, тесты преподавателя и результаты учеников в одном месте." />
+    <link rel="preconnect" href="https://beckend-test-sqyj.onrender.com" crossorigin />
     <title>Окурмэн — окуу борбору</title>
+    <style>
+      /* Виден до загрузки скриптов, затем React заменяет его страницей. */
+      .boot { display: grid; align-content: center; gap: 18px; box-sizing: border-box; width: min(100% - 44px, 440px); min-height: 100vh; margin: 0 auto; }
+      .boot i { display: block; height: 48px; border-radius: 9px; background: #e4eaf5; animation: boot 1.5s ease-in-out infinite; }
+      .boot i:first-of-type { width: 70%; height: 30px; margin-top: 14px; }
+      @keyframes boot { 50% { opacity: .5; } }
+      @media (prefers-reduced-motion: reduce) { .boot i { animation: none; } }
+      body { margin: 0; background: #f7f9fd; }
+    </style>
   </head>
   <body>
-    <div id="root"></div>
+    <div id="root"><div class="boot" role="status" aria-label="Загрузка"><img src="/okurmen-logo.svg" alt="Окурмэн" width="188" height="45" /><i></i><i></i><i></i><i></i></div></div>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

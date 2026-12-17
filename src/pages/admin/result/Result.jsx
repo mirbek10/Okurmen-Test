@@ -19,6 +19,7 @@ import {
 import { HiOutlineDotsVertical } from "react-icons/hi";
 import { Link, useNavigate } from "react-router-dom";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
+import { AdminSkeleton, ListSkeleton } from "@/shared/ui/Skeleton";
 
 function Result() {
   const { tests, loading, error, getTests, deleteTest } =
@@ -71,9 +72,9 @@ function Result() {
     };
   }, [tests]);
 
-  const handleDeleteTest = (code) => {
-    deleteTest(code);
+  const handleDeleteTest = async (code) => {
     setSelectedTest(null);
+    await deleteTest(code);
     getTests();
   };
 
@@ -125,13 +126,7 @@ function Result() {
     }
   };
 
-  if (loading && !tests) {
-    return (
-      <div className="flex h-screen items-center justify-center font-medium">
-        Загрузка данных...
-      </div>
-    );
-  }
+  if (loading && !tests?.length) return <AdminSkeleton label="Загружаем результаты…" />;
 
   return (
     <div className="min-h-screen bg-[#F8FAFC] p-4 md:p-8">
@@ -154,7 +149,7 @@ function Result() {
             Активные мониторинги
           </button>
           <button
-            onClick={() => getTests()}
+            onClick={() => getTests({ fresh: true })}
             className="bg-indigo-600 text-white px-5 py-2.5 rounded-xl hover:bg-indigo-700 transition-all shadow-sm font-semibold"
           >
             Обновить данные
@@ -442,10 +437,7 @@ function Result() {
                 </div>
               )}
               {activeTestsLoading ? (
-                <div className="flex items-center justify-center gap-3 py-14 text-slate-500">
-                  <LoaderCircle className="animate-spin" size={20} />
-                  Загружаем мониторинги...
-                </div>
+                <ListSkeleton rows={3} label="Загружаем мониторинги…" />
               ) : activeTestsError ? (
                 <div className="rounded-2xl border border-red-100 bg-red-50 p-5 text-sm text-red-700">
                   <p>{activeTestsError}</p>

@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { axiosUser } from '@/shared/lib/api/axiosUser';
-import { saveSession, clearSession } from '@/shared/lib/api/session';
+import { startSession, clearSession, readSavedProfile, saveProfile } from '@/shared/lib/api/session';
 
 interface User {
     _id: string;
@@ -47,6 +47,8 @@ interface User {
 
 interface AuthState {
     user: User | null;
+    /** Профиль уже получен с сервера, а не взят из прошлого посещения. */
+    profileChecked: boolean;
     token: string | null;
     loading: boolean;
     error: string | null;
@@ -64,7 +66,8 @@ interface AuthState {
 }
 
 export const useAuthStore = create<AuthState>((set) => ({
-    user: null,
+    user: readSavedProfile(),
+    profileChecked: false,
     token: null,
     loading: false,
     error: null,
@@ -94,8 +97,8 @@ export const useAuthStore = create<AuthState>((set) => ({
         set({ loading: true, error: null });
         try {
             const response = await axiosUser.post('/auth/verify-registration', { email, code });
-            set({ user: response.data.user || null, token: response.data.token || null, loading: false });
-            saveSession('user', response.data);
+            set({ user: response.data.user || null, token: response.data.token || null, profileChecked: true, loading: false });
+            startSession('user', response.data);
             return response.data.user || null;
         } catch (error: any) {
             set({
@@ -110,8 +113,8 @@ export const useAuthStore = create<AuthState>((set) => ({
         try {
             const response = await axiosUser.post('/auth/registration-admin-login', { token });
             if (response.status === 202 || !response.data?.token) return null;
-            set({ user: response.data.user || null, token: response.data.token, loading: false, error: null });
-            saveSession('user', response.data);
+            set({ user: response.data.user || null, token: response.data.token, profileChecked: true, loading: false, error: null });
+            startSession('user', response.data);
             return response.data.user || null;
         } catch {
             return null;
@@ -129,11 +132,12 @@ export const useAuthStore = create<AuthState>((set) => ({
             set({
                 user: response.data.user || null,
                 token: response.data.token || null,
+                profileChecked: true,
                 loading: false
             });
 
             if (response.data.token) {
-                saveSession('user', response.data);
+                startSession('user', response.data);
             }
             return response.data.user || null;
         } catch (error: any) {
@@ -146,7 +150,7 @@ export const useAuthStore = create<AuthState>((set) => ({
     },
 
     logout: () => {
-        set({ user: null, token: null });
+        set({ user: null, token: null, profileChecked: false });
         clearSession('user');
     },
 
@@ -157,6 +161,7 @@ export const useAuthStore = create<AuthState>((set) => ({
 
             set({
                 user: response.data.user || null,
+                profileChecked: true,
                 loading: false,
                 response: response
             });
@@ -216,5 +221,6 @@ export const useAuthStore = create<AuthState>((set) => ({
     clearError: () => set({ error: null })
 }));
 
-
-
+useAuthStore.subscribe((state, previous) => {
+    if (state.user !== previous.user) saveProfile(state.user);
+});

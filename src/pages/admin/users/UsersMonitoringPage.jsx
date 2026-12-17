@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Ban, Check, Pencil, Plus, RefreshCw, Search, Trash2, Users, X } from "lucide-react";
 import { axiosAdmin } from "@/shared/lib/api/axiosAdmin";
+import { ListSkeleton } from "@/shared/ui/Skeleton";
 import { AdminEmptyState, AdminMetric, AdminPageHeader } from "@/pages/admin/shared/AdminPanels";
 
 const displayDate = (value) => {
@@ -24,13 +25,13 @@ export default function UsersMonitoringPage() {
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
 
-  const load = async () => {
+  const load = async ({ fresh = false } = {}) => {
     setLoading(true);
     setError("");
     try {
       const [usersResponse, teachersResponse] = await Promise.all([
-        axiosAdmin.get("/admin/users"),
-        axiosAdmin.get("/teachers/get"),
+        axiosAdmin.get("/admin/users", { fresh }),
+        axiosAdmin.get("/teachers/get", { fresh }),
       ]);
       setUsers(usersResponse.data?.users || []);
       setTeachers(teachersResponse.data?.teachers || []);
@@ -97,14 +98,14 @@ export default function UsersMonitoringPage() {
   return (
     <main className="min-h-screen bg-slate-50 px-4 py-6 text-slate-900 md:px-8 md:py-9">
       <div className="mx-auto max-w-[1400px] space-y-6">
-        <AdminPageHeader eyebrow="Администрирование" title="Мониторинг пользователей" description="Управление аккаунтами, доступом и активностью учеников." actions={<div className="flex flex-wrap gap-2"><button type="button" onClick={() => openModal("create")} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800"><Plus size={17} /> Создать пользователя</button><button type="button" onClick={load} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:text-blue-700 disabled:opacity-50"><RefreshCw size={17} /> Обновить</button></div>} />
+        <AdminPageHeader eyebrow="Администрирование" title="Мониторинг пользователей" description="Управление аккаунтами, доступом и активностью учеников." actions={<div className="flex flex-wrap gap-2"><button type="button" onClick={() => openModal("create")} className="inline-flex items-center gap-2 rounded-xl bg-blue-700 px-4 py-3 text-sm font-bold text-white hover:bg-blue-800"><Plus size={17} /> Создать пользователя</button><button type="button" onClick={() => load({ fresh: true })} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-slate-200 bg-white px-4 py-3 text-sm font-bold text-slate-700 transition hover:border-blue-300 hover:text-blue-700 disabled:opacity-50"><RefreshCw size={17} /> Обновить</button></div>} />
 
         <section className="grid gap-3 sm:grid-cols-2 xl:grid-cols-5" aria-label="Показатели пользователей">
-          <AdminMetric label="Всего аккаунтов" value={users.length} />
-          <AdminMetric label="Преподаватели" value={users.filter(isTeacher).length} />
-          <AdminMetric label="Выбрали учителя" value={assigned} />
-          <AdminMetric label="Завершено тестов" value={finished} />
-          <AdminMetric label="Заблокированы" value={users.filter((user) => user.bannedAt).length} />
+          <AdminMetric loading={loading && users.length === 0} label="Всего аккаунтов" value={users.length} />
+          <AdminMetric loading={loading && users.length === 0} label="Преподаватели" value={users.filter(isTeacher).length} />
+          <AdminMetric loading={loading && users.length === 0} label="Выбрали учителя" value={assigned} />
+          <AdminMetric loading={loading && users.length === 0} label="Завершено тестов" value={finished} />
+          <AdminMetric loading={loading && users.length === 0} label="Заблокированы" value={users.filter((user) => user.bannedAt).length} />
         </section>
 
         {notice && <p role="status" className="rounded-xl bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-800">{notice}</p>}
@@ -121,7 +122,7 @@ export default function UsersMonitoringPage() {
           </div>
 
           <div className="flex items-center justify-between border-b border-slate-100 px-5 py-4"><h2 className="font-extrabold text-slate-900">Пользователи</h2><span className="text-xs font-bold text-slate-500">Показано: {filtered.length}</span></div>
-          {loading ? <div className="p-10 text-center text-sm text-slate-500">Загрузка пользователей…</div> : error ? <div role="alert" className="p-8 text-sm font-semibold text-red-700">{error}</div> : filtered.length === 0 ? <AdminEmptyState title="Пользователи не найдены" description="Измените поиск или фильтры." /> : (
+          {loading ? <ListSkeleton rows={6} label="Загружаем пользователей…" /> : error ? <div role="alert" className="p-8 text-sm font-semibold text-red-700">{error}</div> : filtered.length === 0 ? <AdminEmptyState title="Пользователи не найдены" description="Измените поиск или фильтры." /> : (
             <div className="divide-y divide-slate-100">
               {filtered.map((user) => (
                 <div key={user._id} className="grid gap-3 px-5 py-4 md:grid-cols-[minmax(200px,1.3fr)_minmax(130px,1fr)_110px_75px_100px_minmax(180px,auto)] md:items-center">

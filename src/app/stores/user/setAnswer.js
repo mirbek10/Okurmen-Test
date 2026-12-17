@@ -1,5 +1,6 @@
 ﻿import { create } from "zustand";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
+import { participantConfig } from "@/shared/lib/api/participant";
 
 const getErrorMessage = (error) =>
     error.response?.data?.message || error.message || 'Не удалось сохранить ответы';
@@ -11,7 +12,7 @@ export const useSetAnswere = create((set) => ({
     postAnswe: async (data) => {
         try {
             set({ loading: true, error: null });
-            const response = await axiosUser.post(`/test/answer`, data);
+            const response = await axiosUser.post(`/test/answer`, data, participantConfig());
             const user = response.data;
             set({ answere: user });
             return user;
@@ -26,7 +27,7 @@ export const useSetAnswere = create((set) => ({
     forcePostAnswere: async (data) => {
         try {
             set({ loading: true, error: null });
-            const response = await axiosUser.post(`/test/forceAnswers`, data);
+            const response = await axiosUser.post(`/test/forceAnswers`, data, participantConfig());
             const user = response.data;
             set({ answere: user });
             return user;

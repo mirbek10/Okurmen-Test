@@ -17,6 +17,7 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "react-toastify";
+import { ListSkeleton } from "@/shared/ui/Skeleton";
 import { useQuestionStore } from "@/app/stores/admin/useQuestionStore";
 import { useTestCategoryStore } from "@/app/stores/all/getTestCategory";
 import { QuestionCard } from "./QuestionCard";
@@ -592,9 +593,7 @@ export const QuestionsPage = () => {
 
         <section className="mt-4" aria-label="Список вопросов">
           {store.loading ? (
-            <div className="space-y-3 p-5">
-              {[1, 2, 3, 4].map((item) => <div key={item} className="h-28 animate-pulse rounded-2xl bg-slate-100" />)}
-            </div>
+            <ListSkeleton rows={6} label="Загружаем вопросы…" />
           ) : store.error ? (
             <div className="p-12 text-center"><AlertTriangle className="mx-auto mb-3 text-red-500" /><strong className="block text-slate-900">Не удалось загрузить вопросы</strong><p className="mt-1 text-sm text-red-600">{store.error}</p></div>
           ) : store.questions.length === 0 ? (

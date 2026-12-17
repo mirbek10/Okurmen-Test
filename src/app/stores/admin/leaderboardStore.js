@@ -6,6 +6,7 @@ export const useLeaderboardStore = create((set, get) => ({
   users: [],
   topUsers: [],
   loading: false,
+  topLoading: false,
   error: null,
   pagination: {
     page: 1,
@@ -35,7 +36,7 @@ export const useLeaderboardStore = create((set, get) => ({
     get().fetchUsers();
   },
 
-  fetchUsers: async () => {
+  fetchUsers: async ({ fresh = false } = {}) => {
     set({ loading: true, error: null });
 
     try {
@@ -50,7 +51,7 @@ export const useLeaderboardStore = create((set, get) => ({
         ...(search && { search }),
       }).toString();
 
-      const response = await axiosUser.get(`users?${params}`);
+      const response = await axiosUser.get(`users?${params}`, { fresh });
 
       if (response.data.success) {
         set({
@@ -74,28 +75,28 @@ export const useLeaderboardStore = create((set, get) => ({
     }
   },
 
-  fetchTopUsers: async (limit = 3) => {
-    set({ loading: true, error: null });
+  fetchTopUsers: async (limit = 10, { fresh = false } = {}) => {
+    set({ topLoading: true, error: null });
 
     try {
-      const response = await axiosUser.get(`users/top?limit=${limit}`);
+      const response = await axiosUser.get(`users/top?limit=${limit}`, { fresh });
 
       if (response.data.success) {
         set({
           topUsers: response.data.users,
-          loading: false,
+          topLoading: false,
         });
       } else {
         set({
           error: response.data.error || 'Ошибка при загрузке топ-пользователей',
-          loading: false,
+          topLoading: false,
         });
       }
     } catch (error) {
       console.error('Ошибка при загрузке топ-пользователей:', error);
       set({
         error: error.response?.data?.error || 'Ошибка подключения к серверу',
-        loading: false,
+        topLoading: false,
         topUsers: [],
       });
     }
@@ -117,8 +118,8 @@ export const useLeaderboardStore = create((set, get) => ({
   },
 
   refreshData: () => {
-    get().fetchUsers();
-    get().fetchTopUsers();
+    get().fetchUsers({ fresh: true });
+    get().fetchTopUsers(10, { fresh: true });
   },
 }));
 

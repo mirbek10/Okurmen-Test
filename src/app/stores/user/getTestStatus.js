@@ -1,5 +1,6 @@
 ﻿import { create } from "zustand";
 import { axiosUser } from "@/shared/lib/api/axiosUser";
+import { participantConfig } from "@/shared/lib/api/participant";
 
 export const useTestStatus = create((set, get) => ({
     loading: false,
@@ -10,7 +11,7 @@ export const useTestStatus = create((set, get) => ({
     getStatus: async (code) => {
         try {
             set({ loading: true, error: null });
-            const response = await axiosUser.get(`test/status/${code}`);
+            const response = await axiosUser.get(`test/status/${code}`, participantConfig());
             const payload = response.data;
             set({
                 status: typeof payload === "string" ? payload : payload.status,
